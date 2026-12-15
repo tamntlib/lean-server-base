@@ -1,0 +1,52 @@
+# Vault (Infisical) application stack.
+# Requires `vault-data` stack and external `public` overlay network.
+
+x-common-deploy: &common-deploy
+  replicas: 1
+  update_config:
+    parallelism: 1
+    delay: 10s
+    order: stop-first
+    failure_action: rollback
+  rollback_config:
+    parallelism: 1
+    delay: 10s
+    order: stop-first
+
+services:
+  vault:
+    image: infisical/infisical:v0.167.26
+    environment:
+      NODE_ENV: production
+      DB_CONNECTION_URI: "postgres://${DB_USER:-vault}:${DB_PASSWORD}@${DB_HOST:-vault-data_db}:5432/${DB_NAME:-vault}"
+      REDIS_URL: redis://${REDIS_HOST:-vault-data_redis}:6379
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      AUTH_SECRET: ${AUTH_SECRET}
+      SITE_URL: ${SITE_URL}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    networks:
+      - internal
+      - public
+    deploy:
+      <<: *common-deploy
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.vault.rule=Host(`${VAULT_HOST}`)
+        - traefik.http.routers.vault.entrypoints=${TRAEFIK_ROUTER_ENTRYPOINTS:-websecure}
+        - traefik.http.routers.vault.tls=${TRAEFIK_ROUTER_TLS:-true}
+        - traefik.http.routers.vault.tls.certresolver=${LETSENCRYPT_RESOLVER:-le}
+        - traefik.http.services.vault.loadbalancer.server.port=8080
+        - traefik.http.routers.vault.service=vault
+
+networks:
+  internal:
+    name: ${INTERNAL_NETWORK:-vault}
+    external: true
+  public:
+    name: ${PUBLIC_NETWORK:-public}
+    external: true

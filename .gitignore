@@ -1,0 +1,18 @@
+# Secrets and environment files
+.env*
+!.env.example
+
+# Machine-local Compose overrides (public example templates stay tracked)
+*.local*
+!*.local.example.yaml
+*.local.example.yaml/
+
+# Generated renders and caches
+build/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# External/custom stack repositories cloned into custom/
+custom/*
+!custom/README.md

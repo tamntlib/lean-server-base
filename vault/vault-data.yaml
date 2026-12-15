@@ -1,0 +1,66 @@
+# Vault (Infisical) data stack: PostgreSQL 16 + Redis 7.
+# Environment variables: copy vault/.env.example to vault/.env (chmod 600).
+
+x-common-healthcheck: &common-healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+
+x-common-deploy: &common-deploy
+  replicas: 1
+  update_config:
+    parallelism: 1
+    delay: 10s
+    order: stop-first
+    failure_action: rollback
+  rollback_config:
+    parallelism: 1
+    delay: 10s
+    order: stop-first
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-vault}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in vault/.env}
+      POSTGRES_DB: ${DB_NAME:-vault}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - internal
+      - monitoring
+    healthcheck:
+      <<: *common-healthcheck
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DB_USER:-vault} -d ${DB_NAME:-vault} -p 5432",
+        ]
+    deploy:
+      <<: *common-deploy
+      labels:
+        bakabel.type: postgres
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    networks:
+      - internal
+      - monitoring
+    deploy:
+      <<: *common-deploy
+
+volumes:
+  db-data:
+  redis-data:
+
+networks:
+  internal:
+    name: ${INTERNAL_NETWORK:-vault}
+    internal: true
+  monitoring:
+    name: ${MONITORING_NETWORK:-monitoring}
+    external: true

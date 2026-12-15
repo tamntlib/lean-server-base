@@ -1,0 +1,51 @@
+# Environment variables are declared in the root .env.example.
+
+services:
+  agent:
+    image: portainer/agent:lts
+    environment:
+      AGENT_CLUSTER_ADDR: tasks.agent
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/volumes:/var/lib/docker/volumes
+    networks:
+      - agent-network
+    deploy:
+      mode: global
+      placement:
+        constraints:
+          - node.platform.os == linux
+
+  portainer:
+    image: portainer/portainer-ce:lts
+    command: -H tcp://tasks.agent:9001 --tlsskipverify
+    volumes:
+      - portainer-data:/data
+    networks:
+      - public
+      - agent-network
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      labels:
+        - "traefik.enable=true"
+
+        # Portainer UI
+        - "traefik.http.routers.portainer.rule=Host(`${PORTAINER_HOST}`)"
+        - "traefik.http.routers.portainer.entrypoints=${TRAEFIK_ROUTER_ENTRYPOINTS:-websecure}"
+        - "traefik.http.routers.portainer.tls=${TRAEFIK_ROUTER_TLS:-true}"
+        - "traefik.http.routers.portainer.tls.certresolver=${LETSENCRYPT_RESOLVER:-le}"
+        - "traefik.http.services.portainer.loadbalancer.server.port=9000"
+        - "traefik.http.routers.portainer.service=portainer"
+
+networks:
+  public:
+    name: public
+    external: true
+  agent-network:
+    driver: overlay
+
+volumes:
+  portainer-data:
