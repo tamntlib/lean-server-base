@@ -1,5 +1,5 @@
-# Netdata service component for the monitoring stack.
-# Render and deploy through `uv run llmproxy`; do not deploy this fragment directly.
+# Netdata monitoring stack.
+# Deploy via lean-server-base: ./scripts/deploy-stack.sh monitoring
 
 volumes:
   netdata-config:
@@ -19,6 +19,7 @@ services:
     cap_add:
       - SYS_PTRACE
       - SYS_ADMIN
+      - DAC_READ_SEARCH
     security_opt:
       - apparmor:unconfined
     environment:
